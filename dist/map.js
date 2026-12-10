@@ -142,8 +142,11 @@ function layerView(data, layer) {
     },
     pointToLayer: (_, latlng) => L.circleMarker(latlng, {radius: 4}),
     onEachFeature: (feature, leaf) => {
+      const isLine = feature.geometry.type === "LineString" || feature.geometry.type === "MultiLineString";
+      // Leaflet Canvas gives the topmost matching path the click.
+      if (isLine) leaf.on("add", () => leaf.bringToBack());
       leaf.bindPopup(() => popup(feature, layer), {maxWidth: 400});
-      if (isCable && feature.geometry.type !== "Point") {
+      if (isCable && isLine) {
         leaf.on("popupopen", () => highlightCable(feature));
         leaf.on("popupclose", clearCableHighlight);
       }
@@ -524,13 +527,8 @@ async function init() {
     const radioRow = layerRow(radio, checked => {selectLayer(radio, checked); scheduleRefresh();});
     document.getElementById("radio-layer").append(radioRow.label);
     const list = document.getElementById("county-list");
-    const sections = groups.map(group => ({name: normalized(group.name), element: countySection(group)}));
-    list.append(...sections.map(section => section.element));
+    list.append(...groups.map(countySection));
     searchControls(groups);
-    document.getElementById("county-search").addEventListener("input", event => {
-      const query = normalized(event.target.value);
-      for (const section of sections) section.element.hidden = !section.name.includes(query);
-    });
     scheduleRefresh();
   } catch (error) {
     status.textContent = error.message || "Harta nu a putut fi inițializată.";

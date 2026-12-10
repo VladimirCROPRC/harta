@@ -38,8 +38,6 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 #my-location { margin-left: auto; white-space: nowrap; }
 #panel-body { display: flex; flex-direction: column; min-height: 0; }
 .panel-tools { border-bottom: 1px solid var(--border); }
-.panel-tools > label { display: block; color: var(--muted); font-size: .86rem; }
-#county-search { width: 100%; margin-top: 5px; background: #0c1720; border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; color: inherit; }
 #radio-layer { margin-top: 12px; }
 #radio-layer .layer-row { padding-inline: 5px; }
 #county-list { overflow: auto; padding: 0 12px 12px; }
