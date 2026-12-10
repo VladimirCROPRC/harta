@@ -29,9 +29,11 @@ const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/servi
 L.control.layers({OpenStreetMap: streets, Satelit: satellite}).addTo(map);
 
 const activeLayers = new Map();
+const layerInputs = new Map();
 const visibleParts = new Map();
 const pendingParts = new Map();
 let refreshTimer, generation = 0, currentPopup = null;
+let cableIndex, siteIndex, cableHighlight, cableSelection = 0, locationPin;
 
 function setPanelCollapsed(value) {
   panel.classList.toggle("collapsed", value);
@@ -43,13 +45,43 @@ setPanelCollapsed(mobile.matches);
 mobile.addEventListener("change", () => setPanelCollapsed(mobile.matches));
 toggle.addEventListener("click", () => setPanelCollapsed(!panel.classList.contains("collapsed")));
 
+function siteName(value) {
+  return String(value).replace(/^(?:SITE|PIL)-/i, "");
+}
+
+function siteColor(name) {
+  const key = siteName(name).trim().toUpperCase();
+  if (key.startsWith("JU")) return "#1867df";
+  if (key.startsWith("J")) return "#e32732";
+  if (key.startsWith("ON")) return "#8d44d2";
+  return "#000000";
+}
+
+function mapLinks(lat, lon) {
+  const container = document.createElement("div");
+  container.className = "popup-links";
+  const coords = encodeURIComponent(`${lat},${lon}`);
+  const links = [
+    ["Google Maps", `https://www.google.com/maps/search/?api=1&query=${coords}`],
+    ["Street View", `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${coords}`]
+  ];
+  for (const [label, url] of links) {
+    const link = document.createElement("a");
+    link.textContent = label;
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    container.append(link);
+  }
+  return container;
+}
+
 function popup(feature, layer) {
   const section = document.createElement("section");
   section.className = "feature-popup";
   const isPoint = feature.geometry.type === "Point";
-  const pointName = value => String(value).replace(/^(?:SITE|PIL)-/i, "");
   const heading = document.createElement("h2");
-  heading.textContent = isPoint ? pointName(feature.properties.name) : feature.properties.name;
+  heading.textContent = isPoint ? siteName(feature.properties.name) : feature.properties.name;
   section.append(heading);
   const list = document.createElement("dl");
   list.className = "popup-properties";
@@ -62,10 +94,28 @@ function popup(feature, layer) {
     const detail = document.createElement("dd");
     term.textContent = title;
     detail.textContent = isPoint && (key === "Unique identifier" || key === "PIL Name")
-      ? pointName(value) : value;
+      ? siteName(value) : value;
     list.append(term, detail);
   }
   section.append(list);
+  if (isPoint && layer.kind === "site") {
+    const [lon, lat] = feature.geometry.coordinates;
+    section.append(mapLinks(lat, lon));
+  }
+  if (layer.kind.startsWith("cable-") && !isPoint) {
+    const links = document.createElement("div");
+    links.className = "popup-links";
+    const fit = document.createElement("button");
+    fit.type = "button";
+    fit.textContent = "Încadrează traseul";
+    fit.addEventListener("click", () => {
+      if (cableHighlight?.getBounds().isValid()) {
+        map.fitBounds(cableHighlight.getBounds(), {padding: [35, 40], maxZoom: 17});
+      }
+    });
+    links.append(fit);
+    section.append(links);
+  }
   return section;
 }
 
@@ -75,16 +125,71 @@ function layerView(data, layer) {
   return L.geoJSON(data, {
     style: feature => {
       if (feature.geometry.type === "Point") {
+        if (layer.kind === "site") {
+          const fillColor = siteColor(feature.properties.name);
+          return {color: "#ffffff", weight: 1, fillColor, fillOpacity: .96};
+        }
         return {color: "#13202b", weight: 1, fillColor: color, fillOpacity: .88};
       }
       const {properties} = feature;
-      const placement = properties["Installation placement"] || properties["Installation type"] || "";
-      const underground = layer.kind === "underground" || (isCable && /underground/i.test(placement));
+      const placement = properties["Installation placement"] || "";
+      const installation = properties["Installation type"] || "";
+      const underground = layer.kind === "underground"
+        || (isCable && [placement, installation].some(value => /underground/i.test(value)));
       return {color, weight: 2.8, opacity: .9, dashArray: underground ? "7 6" : null};
     },
     pointToLayer: (_, latlng) => L.circleMarker(latlng, {radius: 4}),
-    onEachFeature: (feature, leaf) => leaf.bindPopup(() => popup(feature, layer), {maxWidth: 400})
+    onEachFeature: (feature, leaf) => {
+      leaf.bindPopup(() => popup(feature, layer), {maxWidth: 400});
+      if (isCable && feature.geometry.type !== "Point") {
+        leaf.on("popupopen", () => highlightCable(feature));
+        leaf.on("popupclose", clearCableHighlight);
+      }
+    }
   });
+}
+
+function cableKey(feature) {
+  const name = feature.properties.CableName?.trim().toLowerCase();
+  const owner = feature.properties["Owner / Lessor"]?.trim().toLowerCase() || "";
+  return name ? [name, owner].join(String.fromCharCode(31)) : null;
+}
+
+function clearCableHighlight() {
+  ++cableSelection;
+  cableHighlight?.remove();
+  cableHighlight = null;
+}
+
+async function highlightCable(feature) {
+  clearCableHighlight();
+  const run = cableSelection;
+  const key = cableKey(feature);
+  const seen = new Set([JSON.stringify(feature.geometry)]);
+  cableHighlight = L.geoJSON(feature, {interactive: false, style: {color: "#ffe654", weight: 6, opacity: .94}}).addTo(map);
+  if (!key) return;
+  try {
+    cableIndex ??= readPart("cables-index.json.gz").catch(error => {cableIndex = null; throw error;});
+    const {files, cables} = await cableIndex;
+    const parts = cables[key] || [];
+    let next = 0;
+    async function readSegments() {
+      while (run === cableSelection && next < parts.length) {
+        const data = await readPart(files[parts[next++]]);
+        if (run !== cableSelection) return;
+        for (const segment of data.features) {
+          if (segment.geometry.type === "Point" || cableKey(segment) !== key) continue;
+          const geometry = JSON.stringify(segment.geometry);
+          if (seen.has(geometry)) continue;
+          seen.add(geometry);
+          cableHighlight.addData(segment);
+        }
+      }
+    }
+    await Promise.all(Array.from({length: Math.min(6, parts.length)}, readSegments));
+  } catch {
+    if (run === cableSelection) status.textContent = "O parte din traseu nu s-a putut încărca.";
+  }
 }
 
 function intersects(bounds, viewport) {
@@ -133,6 +238,7 @@ async function refreshParts() {
         const data = await readPart(file);
         if (run !== generation) return;
         visibleParts.set(file, layerView(data, layer).addTo(map));
+        cableHighlight?.bringToFront();
       } catch {
         failed = true;
       }
@@ -174,6 +280,7 @@ function layerRow(layer, onChange) {
   label.style.setProperty("--layer-color", colors[layer.kind]);
   const input = document.createElement("input");
   input.type = "checkbox";
+  layerInputs.set(layer.id, input);
   input.disabled = !layer.features;
   input.addEventListener("change", () => onChange(input.checked));
   const swatch = document.createElement("span");
@@ -243,6 +350,170 @@ function normalized(value) {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 }
 
+function validCoordinates(lat, lon) {
+  return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+}
+
+function parseCoordinates(query) {
+  const pair = query.trim().split(/\s*;\s*/);
+  const text = pair.length === 2 ? pair.map(value => value.replace(",", ".")).join(" ") : query;
+  const match = text.match(/^\s*([+-]?\d+(?:\.\d+)?)\s*[, ]\s*([+-]?\d+(?:\.\d+)?)\s*$/);
+  if (!match) return null;
+  const [lat, lon] = match.slice(1).map(Number);
+  return validCoordinates(lat, lon) ? [lat, lon] : null;
+}
+
+function placePin(lat, lon, name, showLinks = false) {
+  if (mobile.matches) setPanelCollapsed(true);
+  map.closePopup();
+  locationPin?.remove();
+  map.setView([lat, lon], 16);
+  const content = document.createElement("section");
+  const title = document.createElement("strong");
+  title.textContent = name;
+  content.append(title);
+  if (showLinks) content.append(mapLinks(lat, lon));
+  locationPin = L.marker([lat, lon], {title: name}).addTo(map).bindPopup(content);
+  scheduleRefresh();
+}
+
+function searchControls(groups) {
+  const form = document.getElementById("map-search");
+  const mode = document.getElementById("search-mode");
+  const input = document.getElementById("map-query");
+  const results = document.getElementById("search-results");
+  const notice = document.getElementById("search-status");
+  const locateButton = document.getElementById("my-location");
+  const layers = new Map(groups.flatMap(group => group.layers.map(layer => [layer.id, layer])));
+  const placeholders = {site: "Ex. JRDS_4748", address: "Ex. Piața Unirii, Alba Iulia", coordinates: "Ex. 44.4268, 26.1025"};
+  const addressCache = new Map();
+  let lastAddressRequest = 0;
+
+  function showResults(matches, select) {
+    results.replaceChildren();
+    results.hidden = !matches.length;
+    for (const match of matches) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.textContent = match.label;
+      option.addEventListener("click", () => {
+        results.hidden = true;
+        notice.textContent = "";
+        select(match);
+      });
+      results.append(option);
+    }
+  }
+
+  function showSite({lat, lon, name, layerId}) {
+    const layer = layers.get(layerId);
+    if (layer) {
+      selectLayer(layer, true);
+      layerInputs.get(layer.id).checked = true;
+    }
+    placePin(lat, lon, name, true);
+  }
+
+  mode.addEventListener("change", () => {
+    input.placeholder = placeholders[mode.value];
+    document.getElementById("address-attribution").hidden = mode.value !== "address";
+    results.hidden = true;
+    notice.textContent = "";
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const query = input.value.trim();
+    const kind = mode.value;
+    const submit = form.querySelector('button[type="submit"]');
+    if (!query) return;
+    results.hidden = true;
+    notice.textContent = "Se caută…";
+    submit.disabled = true;
+    try {
+      if (kind === "coordinates") {
+        const coords = parseCoordinates(query);
+        if (!coords) throw new Error("Introdu latitudinea și longitudinea, de exemplu 44.4268, 26.1025.");
+        placePin(...coords, coords.join(", "));
+        notice.textContent = "";
+      } else if (kind === "site") {
+        siteIndex ??= readPart("sites-index.json.gz").catch(error => {siteIndex = null; throw error;});
+        const index = await siteIndex;
+        const normalizedQuery = normalized(siteName(query));
+        const exact = [], partial = [], seen = new Set();
+        for (const row of index) {
+          const [original, lon, lat, layerId, county] = row;
+          const name = siteName(original);
+          const key = normalized(name);
+          if (!key.includes(normalizedQuery)) continue;
+          const identity = JSON.stringify([key, lon, lat, county]);
+          if (seen.has(identity)) continue;
+          seen.add(identity);
+          if (key === normalizedQuery) exact.push({lat, lon, name, layerId, label: `${name} · ${county}`});
+          else if (partial.length < 20) partial.push({lat, lon, name, layerId, label: `${name} · ${county}`});
+        }
+        if (exact.length === 1) {
+          showSite(exact[0]);
+          notice.textContent = "";
+        } else {
+          const matches = (exact.length ? exact : partial).slice(0, 20);
+          showResults(matches, showSite);
+          notice.textContent = matches.length ? "Alege un site din rezultate." : "Niciun site găsit.";
+        }
+      } else {
+        const key = normalized(query);
+        let matches = addressCache.get(key);
+        if (!matches) {
+          if (Date.now() - lastAddressRequest < 1000) throw new Error("Așteaptă o secundă înainte de o nouă căutare.");
+          lastAddressRequest = Date.now();
+          const url = new URL("https://photon.komoot.io/api/");
+          url.search = new URLSearchParams({q: query, limit: 6, bbox: "19,42,31,49"});
+          const response = await fetch(url);
+          if (!response.ok) throw new Error("Serviciul de adrese nu este disponibil momentan.");
+          const data = await response.json();
+          matches = (data.features || []).flatMap(feature => {
+            const [lon, lat] = feature.geometry.coordinates;
+            if (!validCoordinates(lat, lon)) return [];
+            const p = feature.properties;
+            const street = [p.street, p.housenumber].filter(Boolean).join(" ");
+            const label = [...new Set([p.name, street, p.city, p.county].filter(Boolean))].join(", ");
+            return [{lat, lon, label: label || `${lat}, ${lon}`}];
+          });
+          addressCache.set(key, matches);
+        }
+        if (matches.length === 1) {
+          const match = matches[0];
+          placePin(match.lat, match.lon, match.label);
+          notice.textContent = "";
+        } else {
+          showResults(matches, match => placePin(match.lat, match.lon, match.label));
+          notice.textContent = matches.length ? "Alege o adresă din rezultate." : "Nicio adresă găsită.";
+        }
+      }
+    } catch (error) {
+      notice.textContent = error.message || "Căutarea nu a reușit.";
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  locateButton.addEventListener("click", () => {
+    if (!navigator.geolocation) {
+      status.textContent = "Browserul nu oferă acces la locație.";
+      return;
+    }
+    locateButton.disabled = true;
+    status.textContent = "Se determină locația…";
+    navigator.geolocation.getCurrentPosition(({coords}) => {
+      locateButton.disabled = false;
+      placePin(coords.latitude, coords.longitude, "Locația mea");
+    }, error => {
+      locateButton.disabled = false;
+      status.textContent = error.code === 1 ? "Permisiunea pentru locație a fost refuzată." : "Locația nu a putut fi determinată.";
+      notice.textContent = status.textContent;
+    }, {enableHighAccuracy: true, timeout: 12000, maximumAge: 60000});
+  });
+}
+
 async function init() {
   try {
     const response = await fetch("layers.json");
@@ -253,6 +524,7 @@ async function init() {
     const list = document.getElementById("county-list");
     const sections = groups.map(group => ({name: normalized(group.name), element: countySection(group)}));
     list.append(...sections.map(section => section.element));
+    searchControls(groups);
     document.getElementById("county-search").addEventListener("input", event => {
       const query = normalized(event.target.value);
       for (const section of sections) section.element.hidden = !section.name.includes(query);

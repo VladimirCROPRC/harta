@@ -2,7 +2,9 @@
 
 Hartă statică Leaflet. Fiecare județ are propriul grup de layere, iar **Radio Only** reunește punctele din foile PIL fără duplicate la aceeași poziție.
 
-Cablurile fiecărui județ sunt împărțite după `Owner / Lessor` în **Mobil** (Vodafone), **FIX** (Vodafone Fixed), **ISS** (Vodafone_ISS) și **3th Party** (ceilalți proprietari). Linia întreruptă indică o amplasare subterană sau mixtă. Când amplasarea lipsește, harta folosește tipul de instalare.
+Cablurile fiecărui județ sunt împărțite după `Owner / Lessor` în **Mobil** (Vodafone), **FIX** (Vodafone Fixed), **ISS** (Vodafone_ISS) și **3th Party** (ceilalți proprietari). Linia este întreruptă dacă amplasarea sau tipul de instalare conține `Underground`. La selectarea cablului, harta evidențiază segmentele cu același nume și proprietar.
+
+Căutarea după nume de site și coordonate rulează în browser. Căutarea după adresă folosește [Photon](https://github.com/komoot/photon) și pornește numai la trimiterea formularului.
 
 ## Rulare locală
 

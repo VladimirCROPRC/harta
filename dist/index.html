@@ -6,9 +6,9 @@
   <meta name="description" content="Hartă interactivă cu infrastructură telecom organizată pe județe.">
   <title>Harta județelor</title>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="map.css?v=2">
+  <link rel="stylesheet" href="map.css?v=5">
   <script defer src="vendor/leaflet/leaflet.js"></script>
-  <script defer src="map.js?v=4"></script>
+  <script defer src="map.js?v=5"></script>
 </head>
 <body>
   <main>
@@ -16,10 +16,26 @@
     <aside id="panel" aria-labelledby="map-title">
       <header>
         <h1 id="map-title">Harta județelor</h1>
+        <button id="my-location" type="button">Locația mea</button>
         <button id="panel-toggle" type="button" aria-controls="panel-body" aria-expanded="true">Închide</button>
       </header>
       <div id="panel-body">
         <div class="panel-tools">
+          <form id="map-search" class="map-search">
+            <label for="search-mode">Caută pe hartă</label>
+            <div class="search-fields">
+              <select id="search-mode" aria-label="Tipul căutării">
+                <option value="site">Nume site</option>
+                <option value="address">Adresă</option>
+                <option value="coordinates">Coordonate</option>
+              </select>
+              <input id="map-query" type="search" required aria-label="Textul căutării" placeholder="Ex. JRDS_4748">
+              <button type="submit">Caută</button>
+            </div>
+          </form>
+          <small id="address-attribution" hidden>Date de adresă © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, prin Photon.</small>
+          <div id="search-results" hidden></div>
+          <p id="search-status" role="status"></p>
           <label for="county-search">Caută un județ</label>
           <input id="county-search" type="search" placeholder="Ex. Cluj" autocomplete="off">
           <div id="radio-layer"></div>

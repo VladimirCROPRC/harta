@@ -35,6 +35,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 #panel button { border: 1px solid var(--border); border-radius: 7px; background: #203443; color: inherit; padding: 5px 9px; font-size: .88rem; }
 #panel button:hover { background: #2b4658; }
 #panel-toggle { display: none; }
+#my-location { margin-left: auto; white-space: nowrap; }
 #panel-body { display: flex; flex-direction: column; min-height: 0; }
 .panel-tools { border-bottom: 1px solid var(--border); }
 .panel-tools > label { display: block; color: var(--muted); font-size: .86rem; }
@@ -42,6 +43,21 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 #radio-layer { margin-top: 12px; }
 #radio-layer .layer-row { padding-inline: 5px; }
 #county-list { overflow: auto; padding: 0 12px 12px; }
+.map-search > label { display: block; color: var(--muted); font-size: .86rem; }
+.search-fields { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 8px; }
+.search-fields select, .search-fields input {
+  min-width: 0; border: 1px solid var(--border); border-radius: 7px;
+  background: #0c1720; color: inherit; padding: 7px 8px; font: inherit; font-size: .88rem;
+}
+.search-fields select { width: 100%; }
+.search-fields input { flex: 1; }
+#address-attribution { color: var(--muted); }
+#address-attribution a { color: var(--accent); }
+#search-status { margin: 4px 0 10px; color: var(--muted); font-size: .85rem; }
+#search-status:empty { display: none; }
+#search-results { max-height: 135px; overflow: auto; margin-bottom: 8px; }
+#search-results button { display: block; width: 100%; text-align: left; margin-bottom: 3px; }
+.popup-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 
 .county { border-bottom: 1px solid var(--border); }
 .county[hidden] { display: none; }

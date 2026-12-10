@@ -13,6 +13,8 @@ import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from build_lookup import build_lookup
+
 
 XLSX = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -263,6 +265,7 @@ def main(source, output):
     radio = write_layer(output, "radio-only", *SHEETS["pil"], list(pil.values()))
     manifest = {"groups": groups, "radio": radio}
     (output / "layers.json").write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    build_lookup(output, manifest)
     print(json.dumps({"workbooks": len(books), "groups": len(groups), "radio": radio["features"],
                       "features": radio["features"] + sum(layer["features"] for group in groups for layer in group["layers"]),
                       "audit": audit}))
