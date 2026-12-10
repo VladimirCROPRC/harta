@@ -37,8 +37,10 @@ toggle.addEventListener("click", () => setPanelCollapsed(!panel.classList.contai
 function popup(feature) {
   const section = document.createElement("section");
   section.className = "feature-popup";
+  const isPoint = feature.geometry.type === "Point";
+  const pointName = value => String(value).replace(/^(?:SITE|PIL)-/i, "");
   const heading = document.createElement("h2");
-  heading.textContent = feature.properties.name;
+  heading.textContent = isPoint ? pointName(feature.properties.name) : feature.properties.name;
   section.append(heading);
   const list = document.createElement("dl");
   list.className = "popup-properties";
@@ -47,7 +49,8 @@ function popup(feature) {
     const term = document.createElement("dt");
     const detail = document.createElement("dd");
     term.textContent = key;
-    detail.textContent = value;
+    detail.textContent = isPoint && (key === "Unique identifier" || key === "PIL Name")
+      ? pointName(value) : value;
     list.append(term, detail);
   }
   section.append(list);
