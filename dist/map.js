@@ -1,7 +1,7 @@
 const colors = {
   "cable-mobile": "#e32732", "cable-fix": "#1867df", "cable-iss": "#198b43",
   "cable-third-party": "#e9a23c", underground: "#ad63dc", site: "#1f83e0",
-  pole: "#159e93", manhole: "#e86172", inflexion: "#788596", "radio-only": "#4969ec"
+  pole: "#159e93", manhole: "#e86172", "radio-only": "#4969ec"
 };
 const pointRadius = 4;
 const cableFields = [
@@ -31,12 +31,13 @@ L.control.layers({OpenStreetMap: streets, Satelit: satellite}).addTo(map);
 map.attributionControl.addAttribution('Limite: <a href="https://www.geoboundaries.org/">geoBoundaries / World Bank</a>');
 
 const activeLayers = new Map();
+const countyBounds = new Map();
 const layerInputs = new Map();
 const visibleParts = new Map();
 const pendingParts = new Map();
 let refreshTimer, generation = 0, currentPopup = null;
 let cableIndex, siteIndex, cableHighlight, cableSelection = 0, locationPin;
-let activeCounty = null;
+let activeCounties = new Set();
 
 function setPanelCollapsed(value) {
   panel.classList.toggle("collapsed", value);
@@ -131,8 +132,8 @@ function popup(feature, layer) {
 function layerView(data, layer) {
   const color = colors[layer.kind];
   const isCable = layer.kind.startsWith("cable-");
-  if (layer.kind === "radio-only" && activeCounty) {
-    data = {...data, features: data.features.filter(feature => feature.counties.includes(activeCounty))};
+  if (layer.kind === "radio-only" && activeCounties.size) {
+    data = {...data, features: data.features.filter(feature => feature.counties.some(id => activeCounties.has(id)))};
   }
   return L.geoJSON(data, {
     style: feature => {
@@ -170,7 +171,8 @@ function cableKey(feature) {
 }
 
 function isCountyCablePart(file) {
-  return !activeCounty || file.startsWith(`data/${activeCounty}-cable-`);
+  const countyId = file.slice("data/".length).split("-cable-", 1)[0];
+  return !activeCounties.size || activeCounties.has(countyId);
 }
 
 function cablesAt(latlng, feature, layer) {
@@ -355,6 +357,15 @@ function zoomTo(bounds) {
   });
 }
 
+function zoomToSelectedCounties() {
+  const bounds = L.latLngBounds([]);
+  for (const id of activeCounties) {
+    const [west, south, east, north] = countyBounds.get(id);
+    bounds.extend([[south, west], [north, east]]);
+  }
+  if (bounds.isValid()) zoomTo([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]);
+}
+
 function layerRow(layer, onChange) {
   const label = document.createElement("label");
   label.className = "layer-row";
@@ -376,35 +387,27 @@ function layerRow(layer, onChange) {
   return {label, input};
 }
 
-function setActiveCounty(countyId) {
-  if (countyId === activeCounty) return;
-  activeCounty = countyId;
+function syncActiveCounties() {
+  const next = new Set([...activeLayers.values()].map(layer => layer.countyId).filter(Boolean));
+  if (next.size === activeCounties.size && [...next].every(id => activeCounties.has(id))) return;
+  activeCounties = next;
   ++generation;
   map.closePopup();
-  for (const [id, layer] of activeLayers) {
-    if (layer.countyId && layer.countyId !== countyId) {
-      activeLayers.delete(id);
-      layerInputs.get(id).checked = false;
-    }
-  }
   for (const [file, {view, layer}] of visibleParts) {
-    if (layer.kind !== "radio-only" && (!layer.countyId || layer.countyId === countyId)) continue;
+    if (layer.kind !== "radio-only" && (!layer.countyId || activeCounties.has(layer.countyId))) continue;
     view.remove();
     visibleParts.delete(file);
   }
 }
 
 function selectLayer(layer, checked) {
-  if (checked && layer.features) {
-    if (layer.countyId) setActiveCounty(layer.countyId);
-    activeLayers.set(layer.id, layer);
-  } else {
-    activeLayers.delete(layer.id);
-    if (layer.countyId && ![...activeLayers.values()].some(item => item.countyId)) setActiveCounty(null);
-  }
+  if (checked && layer.features) activeLayers.set(layer.id, layer);
+  else activeLayers.delete(layer.id);
+  if (layer.countyId) syncActiveCounties();
 }
 
 function countySection(county) {
+  countyBounds.set(county.id, county.bounds);
   const section = document.createElement("details");
   section.className = "county";
   const summary = document.createElement("summary");
@@ -426,19 +429,18 @@ function countySection(county) {
   const rows = county.layers.map(layer => {
     const row = layerRow(layer, checked => {
       selectLayer(layer, checked);
-      if (checked && !intersects(layer.bounds, map.getBounds())) zoomTo(county.bounds);
+      if (checked && !intersects(layer.bounds, map.getBounds())) zoomToSelectedCounties();
       scheduleRefresh();
     });
     section.append(row.label);
     return row;
   });
   show.addEventListener("click", () => {
-    setActiveCounty(county.id);
     county.layers.forEach((layer, index) => {
       selectLayer(layer, true);
       rows[index].input.checked = Boolean(layer.features);
     });
-    zoomTo(county.bounds);
+    zoomToSelectedCounties();
     scheduleRefresh();
   });
   clear.addEventListener("click", () => {
@@ -624,7 +626,7 @@ function searchControls(groups) {
 
 async function init() {
   try {
-    const response = await fetch("layers.json?v=9");
+    const response = await fetch("layers.json?v=10");
     if (!response.ok) throw new Error("Lista layerelor nu este disponibilă.");
     const {groups, radio} = await response.json();
     const radioRow = layerRow(radio, checked => {selectLayer(radio, checked); scheduleRefresh();});

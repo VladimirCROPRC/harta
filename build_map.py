@@ -261,7 +261,7 @@ def main(source, output):
         layers.extend(
             write_layer(output, f"{county_id}-{slug(sheet)}", *SHEETS[sheet],
                         clip_features(points_by_layer[county, sheet], polygon, audit))
-            for sheet in ("underground network", "sites", "poles", "manholes", "inflexion points", "sheet1")
+            for sheet in ("underground network", "sites", "poles", "manholes", "sheet1")
             if (county, sheet) in points_by_layer
         )
         for layer in layers:
