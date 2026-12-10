@@ -3,6 +3,7 @@ const colors = {
   "cable-third-party": "#e9a23c", underground: "#ad63dc", site: "#1f83e0",
   pole: "#159e93", manhole: "#e86172", inflexion: "#788596", "radio-only": "#4969ec"
 };
+const pointRadius = 4;
 const cableFields = [
   ["CableName", "CableName"],
   ["Owner / Lessor", "Owner"],
@@ -55,6 +56,10 @@ function siteColor(name) {
   if (key.startsWith("J")) return "#e32732";
   if (key.startsWith("ON")) return "#8d44d2";
   return "#000000";
+}
+
+function infrastructurePointStyle(fillColor) {
+  return {color: "#ffffff", weight: 1, fillColor, fillOpacity: .96};
 }
 
 function mapLinks(lat, lon) {
@@ -127,9 +132,8 @@ function layerView(data, layer) {
   return L.geoJSON(data, {
     style: feature => {
       if (feature.geometry.type === "Point") {
-        if (layer.kind === "site") {
-          const fillColor = siteColor(feature.properties.name);
-          return {color: "#ffffff", weight: 1, fillColor, fillOpacity: .96};
+        if (["site", "pole", "manhole"].includes(layer.kind)) {
+          return infrastructurePointStyle(layer.kind === "site" ? siteColor(feature.properties.name) : color);
         }
         return {color: "#13202b", weight: 1, fillColor: color, fillOpacity: .88};
       }
@@ -140,7 +144,7 @@ function layerView(data, layer) {
         || (isCable && [placement, installation].some(value => /underground/i.test(value)));
       return {color, weight: 2.8, opacity: .9, dashArray: underground ? "7 6" : null};
     },
-    pointToLayer: (_, latlng) => L.circleMarker(latlng, {radius: 4}),
+    pointToLayer: (_, latlng) => L.circleMarker(latlng, {radius: pointRadius}),
     onEachFeature: (feature, leaf) => {
       const isLine = feature.geometry.type === "LineString" || feature.geometry.type === "MultiLineString";
       // Leaflet Canvas gives the topmost matching path the click.
@@ -441,7 +445,10 @@ function placePin(lat, lon, name, showLinks = false) {
   title.textContent = name;
   content.append(title);
   if (showLinks) content.append(mapLinks(lat, lon));
-  locationPin = L.marker([lat, lon], {title: name}).addTo(map).bindPopup(content);
+  const marker = showLinks
+    ? L.circleMarker([lat, lon], {radius: pointRadius, ...infrastructurePointStyle(siteColor(name))})
+    : L.marker([lat, lon], {title: name});
+  locationPin = marker.addTo(map).bindPopup(content);
   scheduleRefresh();
 }
 
