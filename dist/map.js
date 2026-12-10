@@ -87,7 +87,9 @@ function popup(feature, layer) {
   list.className = "popup-properties";
   const fields = layer.kind.startsWith("cable-")
     ? cableFields
-    : Object.keys(feature.properties).filter(key => key !== "name").map(key => [key, key]);
+    : Object.keys(feature.properties)
+      .filter(key => key !== "name" && key.replace(/\s+/g, "").toLowerCase() !== "ancomdata")
+      .map(key => [key, key]);
   for (const [key, title] of fields) {
     const value = feature.properties[key] ?? "—";
     const term = document.createElement("dt");
