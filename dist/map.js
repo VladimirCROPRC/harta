@@ -36,6 +36,7 @@ toggle.addEventListener("click", () => setPanelCollapsed(!panel.classList.contai
 
 function popup(feature) {
   const section = document.createElement("section");
+  section.className = "feature-popup";
   const heading = document.createElement("h2");
   heading.textContent = feature.properties.name;
   section.append(heading);
@@ -60,7 +61,7 @@ function layerView(data, layer) {
       ? {color: "#13202b", weight: 1, fillColor: color, fillOpacity: .88}
       : {color, weight: 2.8, opacity: .9},
     pointToLayer: (_, latlng) => L.circleMarker(latlng, {radius: 4}),
-    onEachFeature: (feature, leaf) => leaf.bindPopup(() => popup(feature), {maxWidth: 350})
+    onEachFeature: (feature, leaf) => leaf.bindPopup(() => popup(feature), {maxWidth: 400})
   });
 }
 
