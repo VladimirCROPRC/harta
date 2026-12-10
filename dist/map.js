@@ -28,6 +28,7 @@ const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/servi
   maxZoom: 20, attribution: "Imagery &copy; Esri"
 });
 L.control.layers({OpenStreetMap: streets, Satelit: satellite}).addTo(map);
+map.attributionControl.addAttribution('Limite: <a href="https://www.geoboundaries.org/">geoBoundaries / World Bank</a>');
 
 const activeLayers = new Map();
 const layerInputs = new Map();
@@ -35,6 +36,7 @@ const visibleParts = new Map();
 const pendingParts = new Map();
 let refreshTimer, generation = 0, currentPopup = null;
 let cableIndex, siteIndex, cableHighlight, cableSelection = 0, locationPin;
+let activeCounty = null;
 
 function setPanelCollapsed(value) {
   panel.classList.toggle("collapsed", value);
@@ -129,6 +131,9 @@ function popup(feature, layer) {
 function layerView(data, layer) {
   const color = colors[layer.kind];
   const isCable = layer.kind.startsWith("cable-");
+  if (layer.kind === "radio-only" && activeCounty) {
+    data = {...data, features: data.features.filter(feature => feature.counties.includes(activeCounty))};
+  }
   return L.geoJSON(data, {
     style: feature => {
       if (feature.geometry.type === "Point") {
@@ -162,6 +167,10 @@ function cableKey(feature) {
   const name = feature.properties.CableName?.trim().toLowerCase();
   const owner = feature.properties["Owner / Lessor"]?.trim().toLowerCase() || "";
   return name ? [name, owner].join(String.fromCharCode(31)) : null;
+}
+
+function isCountyCablePart(file) {
+  return !activeCounty || file.startsWith(`data/${activeCounty}-cable-`);
 }
 
 function cablesAt(latlng, feature, layer) {
@@ -243,7 +252,7 @@ async function highlightCable(feature) {
   try {
     cableIndex ??= readPart("cables-index.json.gz").catch(error => {cableIndex = null; throw error;});
     const {files, cables} = await cableIndex;
-    const parts = cables[key] || [];
+    const parts = (cables[key] || []).filter(index => isCountyCablePart(files[index]));
     let next = 0;
     async function readSegments() {
       while (run === cableSelection && next < parts.length) {
@@ -271,7 +280,7 @@ function intersects(bounds, viewport) {
 function readPart(file) {
   if (pendingParts.has(file)) return pendingParts.get(file);
   const result = (async () => {
-    const response = await fetch(file);
+    const response = await fetch(`${file}?v=9`);
     if (!response.ok) throw new Error("Un fișier de hartă nu a putut fi încărcat.");
     const bytes = new Uint8Array(await response.arrayBuffer());
     const blob = new Blob([bytes]);
@@ -367,9 +376,32 @@ function layerRow(layer, onChange) {
   return {label, input};
 }
 
+function setActiveCounty(countyId) {
+  if (countyId === activeCounty) return;
+  activeCounty = countyId;
+  ++generation;
+  map.closePopup();
+  for (const [id, layer] of activeLayers) {
+    if (layer.countyId && layer.countyId !== countyId) {
+      activeLayers.delete(id);
+      layerInputs.get(id).checked = false;
+    }
+  }
+  for (const [file, {view, layer}] of visibleParts) {
+    if (layer.kind !== "radio-only" && (!layer.countyId || layer.countyId === countyId)) continue;
+    view.remove();
+    visibleParts.delete(file);
+  }
+}
+
 function selectLayer(layer, checked) {
-  if (checked && layer.features) activeLayers.set(layer.id, layer);
-  else activeLayers.delete(layer.id);
+  if (checked && layer.features) {
+    if (layer.countyId) setActiveCounty(layer.countyId);
+    activeLayers.set(layer.id, layer);
+  } else {
+    activeLayers.delete(layer.id);
+    if (layer.countyId && ![...activeLayers.values()].some(item => item.countyId)) setActiveCounty(null);
+  }
 }
 
 function countySection(county) {
@@ -401,6 +433,7 @@ function countySection(county) {
     return row;
   });
   show.addEventListener("click", () => {
+    setActiveCounty(county.id);
     county.layers.forEach((layer, index) => {
       selectLayer(layer, true);
       rows[index].input.checked = Boolean(layer.features);
@@ -591,7 +624,7 @@ function searchControls(groups) {
 
 async function init() {
   try {
-    const response = await fetch("layers.json");
+    const response = await fetch("layers.json?v=9");
     if (!response.ok) throw new Error("Lista layerelor nu este disponibilă.");
     const {groups, radio} = await response.json();
     const radioRow = layerRow(radio, checked => {selectLayer(radio, checked); scheduleRefresh();});

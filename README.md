@@ -21,3 +21,7 @@ python build_map.py Excel.zip --output dist
 ```
 
 Arhiva trebuie să conțină câte un registru `.xlsx` pentru fiecare județ. Importul reconstruiește geometria cablurilor din `Segment path` și a rețelei subterane din identificatorii de la capete. Foile Radio, Router și Errors sunt omise. În setul curent, fișierul suplimentar Adjud este inclus ca layer separat în grupul Vrancea.
+
+Conversia necesită `shapely` (versiunea 2 sau mai nouă). Punctele din afara județului sunt excluse din grupul său, iar liniile sunt decupate la limită. Cu un județ activ, Radio Only afișează doar punctele din acel județ.
+
+Limitele administrative provin din [geoBoundaries gbOpen ROU ADM1](https://www.geoboundaries.org/api/current/gbOpen/ROU/ADM1/), sursa World Bank (2017), licență [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Fișierul sursă](https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ROU/ADM1/geoBoundaries-ROU-ADM1.geojson) este inclus comprimat în `boundaries/`.

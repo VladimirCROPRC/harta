@@ -14,6 +14,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from build_lookup import build_lookup
+from county_boundaries import clip_features, load_boundaries, tag_radio_counties
 
 
 XLSX = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -166,6 +167,7 @@ def trace_cable(points):
 
 
 def main(source, output):
+    boundaries = load_boundaries(slug)
     books = {}
     with zipfile.ZipFile(source) as archive:
         for path in sorted(archive.namelist()):
@@ -220,6 +222,8 @@ def main(source, output):
         if book == "Adjud":
             continue
         county = COUNTIES.get(book, book)
+        county_id = slug(county)
+        polygon = boundaries[county_id]
         for sheet in ("cables", "underground network"):
             features = []
             for row in sheets.get(sheet, []):
@@ -251,18 +255,22 @@ def main(source, output):
             owner = item["properties"].get("Owner / Lessor", "").strip().casefold()
             cable_groups[CABLE_LAYERS.get(owner, THIRD_PARTY)].append(item)
         layers = [
-            write_layer(output, f"{slug(county)}-{kind}", title, kind, features)
+            write_layer(output, f"{county_id}-{kind}", title, kind, clip_features(features, polygon, audit))
             for (title, kind), features in cable_groups.items()
         ]
         layers.extend(
-            write_layer(output, f"{slug(county)}-{slug(sheet)}", *SHEETS[sheet], points_by_layer[county, sheet])
+            write_layer(output, f"{county_id}-{slug(sheet)}", *SHEETS[sheet],
+                        clip_features(points_by_layer[county, sheet], polygon, audit))
             for sheet in ("underground network", "sites", "poles", "manholes", "inflexion points", "sheet1")
             if (county, sheet) in points_by_layer
         )
-        groups.append({"name": county, "bounds": union_bounds([layer["bounds"] for layer in layers if layer["bounds"]]),
-                       "layers": layers})
+        for layer in layers:
+            layer["countyId"] = county_id
+        groups.append({"id": county_id, "name": county, "bounds": list(polygon.bounds), "layers": layers})
     groups.sort(key=lambda group: slug(group["name"]))
-    radio = write_layer(output, "radio-only", *SHEETS["pil"], list(pil.values()))
+    radio_features = list(pil.values())
+    tag_radio_counties(radio_features, boundaries)
+    radio = write_layer(output, "radio-only", *SHEETS["pil"], radio_features)
     manifest = {"groups": groups, "radio": radio}
     (output / "layers.json").write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     build_lookup(output, manifest)
