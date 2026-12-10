@@ -18,7 +18,6 @@ XLSX = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 IGNORED = {"radio", "router", "errors", "erors", "error"}
 SHEETS = {
-    "cables": ("Cabluri", "cable"),
     "poles": ("Stâlpi", "pole"),
     "manholes": ("Cămine", "manhole"),
     "inflexion points": ("Puncte de inflexiune", "inflexion"),
@@ -27,6 +26,12 @@ SHEETS = {
     "pil": ("Radio Only", "radio-only"),
     "sheet1": ("Stâlpi Adjud", "pole"),
 }
+CABLE_LAYERS = {
+    "vodafone": ("Mobil", "cable-mobile"),
+    "vodafone fixed": ("FIX", "cable-fix"),
+    "vodafone_iss": ("ISS", "cable-iss"),
+}
+THIRD_PARTY = ("3th Party", "cable-third-party")
 COUNTIES = {
     "Arges": "Argeș", "Bacau": "Bacău", "Bistrita-Nasaud": "Bistrița-Năsăud",
     "Botosani": "Botoșani", "Braila": "Brăila", "Brasov": "Brașov",
@@ -81,7 +86,7 @@ def read_workbook(data):
             name = sheet.get("name").strip().casefold()
             if name in IGNORED:
                 continue
-            if name not in SHEETS:
+            if name != "cables" and name not in SHEETS:
                 raise ValueError(f"Foaie necunoscută: {name}")
             target = rels[sheet.get(REL + "id")]
             path = target.lstrip("/") if target.startswith("/") else posixpath.join("xl", target)
@@ -238,11 +243,20 @@ def main(source, output):
                     audit[f"{sheet}: trasee reprezentate ca puncte"] += 1
                 features.append(feature(name, details, geometry))
             points_by_layer[county, sheet] = features
+        cable_features = points_by_layer[county, "cables"]
+        cable_groups = {layer: [] for layer in [*CABLE_LAYERS.values(), THIRD_PARTY]}
+        for item in cable_features:
+            owner = item["properties"].get("Owner / Lessor", "").strip().casefold()
+            cable_groups[CABLE_LAYERS.get(owner, THIRD_PARTY)].append(item)
         layers = [
-            write_layer(output, f"{slug(county)}-{slug(sheet)}", *SHEETS[sheet], points_by_layer[county, sheet])
-            for sheet in ("cables", "underground network", "sites", "poles", "manholes", "inflexion points", "sheet1")
-            if (county, sheet) in points_by_layer
+            write_layer(output, f"{slug(county)}-{kind}", title, kind, features)
+            for (title, kind), features in cable_groups.items()
         ]
+        layers.extend(
+            write_layer(output, f"{slug(county)}-{slug(sheet)}", *SHEETS[sheet], points_by_layer[county, sheet])
+            for sheet in ("underground network", "sites", "poles", "manholes", "inflexion points", "sheet1")
+            if (county, sheet) in points_by_layer
+        )
         groups.append({"name": county, "bounds": union_bounds([layer["bounds"] for layer in layers if layer["bounds"]]),
                        "layers": layers})
     groups.sort(key=lambda group: slug(group["name"]))

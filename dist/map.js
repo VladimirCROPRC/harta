@@ -1,7 +1,16 @@
 const colors = {
-  cable: "#e9a23c", underground: "#ad63dc", site: "#1f83e0",
+  "cable-mobile": "#e32732", "cable-fix": "#1867df", "cable-iss": "#198b43",
+  "cable-third-party": "#e9a23c", underground: "#ad63dc", site: "#1f83e0",
   pole: "#159e93", manhole: "#e86172", inflexion: "#788596", "radio-only": "#4969ec"
 };
+const cableFields = [
+  ["CableName", "CableName"],
+  ["Owner / Lessor", "Owner"],
+  ["Cable length", "Lungime"],
+  ["Optical fiber count", "Număr fire"],
+  ["Installation type", "Installation type"],
+  ["Installation placement", "Installation placement"]
+];
 const count = new Intl.NumberFormat("ro-RO");
 const status = document.getElementById("map-status");
 const panel = document.getElementById("panel");
@@ -34,7 +43,7 @@ setPanelCollapsed(mobile.matches);
 mobile.addEventListener("change", () => setPanelCollapsed(mobile.matches));
 toggle.addEventListener("click", () => setPanelCollapsed(!panel.classList.contains("collapsed")));
 
-function popup(feature) {
+function popup(feature, layer) {
   const section = document.createElement("section");
   section.className = "feature-popup";
   const isPoint = feature.geometry.type === "Point";
@@ -44,11 +53,14 @@ function popup(feature) {
   section.append(heading);
   const list = document.createElement("dl");
   list.className = "popup-properties";
-  for (const [key, value] of Object.entries(feature.properties)) {
-    if (key === "name") continue;
+  const fields = layer.kind.startsWith("cable-")
+    ? cableFields
+    : Object.keys(feature.properties).filter(key => key !== "name").map(key => [key, key]);
+  for (const [key, title] of fields) {
+    const value = feature.properties[key] ?? "—";
     const term = document.createElement("dt");
     const detail = document.createElement("dd");
-    term.textContent = key;
+    term.textContent = title;
     detail.textContent = isPoint && (key === "Unique identifier" || key === "PIL Name")
       ? pointName(value) : value;
     list.append(term, detail);
@@ -59,12 +71,19 @@ function popup(feature) {
 
 function layerView(data, layer) {
   const color = colors[layer.kind];
+  const isCable = layer.kind.startsWith("cable-");
   return L.geoJSON(data, {
-    style: feature => feature.geometry.type === "Point"
-      ? {color: "#13202b", weight: 1, fillColor: color, fillOpacity: .88}
-      : {color, weight: 2.8, opacity: .9},
+    style: feature => {
+      if (feature.geometry.type === "Point") {
+        return {color: "#13202b", weight: 1, fillColor: color, fillOpacity: .88};
+      }
+      const {properties} = feature;
+      const placement = properties["Installation placement"] || properties["Installation type"] || "";
+      const underground = layer.kind === "underground" || (isCable && /underground/i.test(placement));
+      return {color, weight: 2.8, opacity: .9, dashArray: underground ? "7 6" : null};
+    },
     pointToLayer: (_, latlng) => L.circleMarker(latlng, {radius: 4}),
-    onEachFeature: (feature, leaf) => leaf.bindPopup(() => popup(feature), {maxWidth: 400})
+    onEachFeature: (feature, leaf) => leaf.bindPopup(() => popup(feature, layer), {maxWidth: 400})
   });
 }
 
