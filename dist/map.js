@@ -145,10 +145,10 @@ function layerView(data, layer) {
       const isLine = feature.geometry.type === "LineString" || feature.geometry.type === "MultiLineString";
       // Leaflet Canvas gives the topmost matching path the click.
       if (isLine) leaf.on("add", () => leaf.bringToBack());
-      leaf.bindPopup(() => popup(feature, layer), {maxWidth: 400});
       if (isCable && isLine) {
-        leaf.on("popupopen", () => highlightCable(feature));
-        leaf.on("popupclose", clearCableHighlight);
+        leaf.on("click", event => pickCable(event.latlng, feature, layer));
+      } else {
+        leaf.bindPopup(() => popup(feature, layer), {maxWidth: 400});
       }
     }
   });
@@ -158,6 +158,69 @@ function cableKey(feature) {
   const name = feature.properties.CableName?.trim().toLowerCase();
   const owner = feature.properties["Owner / Lessor"]?.trim().toLowerCase() || "";
   return name ? [name, owner].join(String.fromCharCode(31)) : null;
+}
+
+function cablesAt(latlng, feature, layer) {
+  const tolerance = 9;
+  const pixel = map.latLngToLayerPoint(latlng);
+  const bounds = L.latLngBounds(
+    map.layerPointToLatLng(pixel.subtract([tolerance, tolerance])),
+    map.layerPointToLatLng(pixel.add([tolerance, tolerance]))
+  );
+  const fallback = {feature, layer, distance: 0};
+  const matches = new Map();
+  for (const {view, layer} of visibleParts.values()) {
+    if (!layer.kind.startsWith("cable-") || !view.getBounds().intersects(bounds)) continue;
+    view.eachLayer(leaf => {
+      if (!leaf.closestLayerPoint || !leaf.getBounds().intersects(bounds)) return;
+      const closest = leaf.closestLayerPoint(pixel);
+      if (!closest || closest.distance > tolerance) return;
+      const key = cableKey(leaf.feature) || leaf.feature;
+      const existing = matches.get(key);
+      if (!existing || closest.distance < existing.distance) {
+        matches.set(key, {feature: leaf.feature, layer, distance: closest.distance});
+      }
+    });
+  }
+  const clicked = cableKey(feature) || feature;
+  if (!matches.has(clicked)) matches.set(clicked, fallback);
+  return [...matches.values()].sort((a, b) => a.distance - b.distance);
+}
+
+function openCable(latlng, {feature, layer}) {
+  const detail = L.popup({maxWidth: 400}).setLatLng(latlng).setContent(popup(feature, layer));
+  detail.on("remove", clearCableHighlight);
+  detail.openOn(map);
+  highlightCable(feature);
+}
+
+function pickCable(latlng, feature, layer) {
+  const choices = cablesAt(latlng, feature, layer);
+  if (choices.length === 1) {
+    openCable(latlng, choices[0]);
+    return;
+  }
+  const content = document.createElement("section");
+  content.className = "feature-popup";
+  const heading = document.createElement("h2");
+  heading.textContent = "Alege cablul";
+  const list = document.createElement("div");
+  list.className = "cable-choices";
+  for (const choice of choices) {
+    const {properties} = choice.feature;
+    const option = document.createElement("button");
+    option.type = "button";
+    const name = document.createElement("strong");
+    name.textContent = properties.CableName || properties.name;
+    const detail = document.createElement("span");
+    const fibers = properties["Optical fiber count"];
+    detail.textContent = fibers == null || fibers === "" ? "Număr de fire necunoscut" : `${fibers} fire`;
+    option.append(name, detail);
+    option.addEventListener("click", () => openCable(latlng, choice));
+    list.append(option);
+  }
+  content.append(heading, list);
+  L.popup({maxWidth: 400}).setLatLng(latlng).setContent(content).openOn(map);
 }
 
 function clearCableHighlight() {
@@ -227,9 +290,9 @@ async function refreshParts() {
       if (intersects(part.bounds, viewport)) wanted.set(part.file, layer);
     }
   }
-  for (const [file, leaf] of visibleParts) {
+  for (const [file, {view}] of visibleParts) {
     if (!wanted.has(file)) {
-      leaf.remove();
+      view.remove();
       visibleParts.delete(file);
     }
   }
@@ -242,7 +305,7 @@ async function refreshParts() {
       try {
         const data = await readPart(file);
         if (run !== generation) return;
-        visibleParts.set(file, layerView(data, layer).addTo(map));
+        visibleParts.set(file, {view: layerView(data, layer).addTo(map), layer});
         cableHighlight?.bringToFront();
       } catch {
         failed = true;

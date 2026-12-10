@@ -56,6 +56,15 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 #search-results { max-height: 135px; overflow: auto; margin-bottom: 8px; }
 #search-results button { display: block; width: 100%; text-align: left; margin-bottom: 3px; }
 .popup-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.cable-choices { display: grid; gap: 5px; max-height: min(295px, 48vh); overflow: auto; }
+.cable-choices button {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 3px 8px; width: 100%; padding: 7px 9px; text-align: left;
+  background: #edf4f8; border: 1px solid #ccdce8; border-radius: 6px; color: #172f42;
+}
+.cable-choices button:hover, .cable-choices button:focus-visible { background: #dbeefa; }
+.cable-choices strong { overflow-wrap: anywhere; }
+.cable-choices span { color: #425563; }
 
 .county { border-bottom: 1px solid var(--border); }
 .county[hidden] { display: none; }
