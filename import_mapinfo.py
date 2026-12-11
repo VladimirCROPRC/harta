@@ -19,8 +19,6 @@ from county_boundaries import line_parts, load_boundaries
 COLORS = ("#52e0ff", "#f8c85a", "#ff7d8e", "#8ee58b", "#b795ff", "#ff9f5a",
           "#66b3ff", "#ef70d1", "#d7e66c", "#72e0c1", "#ffbdde")
 OPTIX_LINES = {
-    "xConnectAggregatedFiberLinks",
-    "xConnectOptixCables",
     "xConnectOptixCableSegments",
     "xConnectOptixUndergroundSubsegments",
 }
