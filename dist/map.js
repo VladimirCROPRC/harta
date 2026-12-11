@@ -112,7 +112,7 @@ function popup(feature, layer) {
   section.append(list);
   if (isPoint && layer.kind === "site") {
     const [lon, lat] = feature.geometry.coordinates;
-    showSiteDetails(section, heading, feature.properties.name, lat, lon);
+    showSiteDetails(heading, feature.properties.name, lat, lon);
     section.append(mapLinks(lat, lon));
   }
   if (layer.kind.startsWith("cable-") && !isPoint) {
@@ -496,7 +496,7 @@ function placePin(lat, lon, name, showLinks = false) {
   title.textContent = name;
   content.append(title);
   if (showLinks) {
-    showSiteDetails(content, title, name, lat, lon);
+    showSiteDetails(title, name, lat, lon);
     content.append(mapLinks(lat, lon));
   }
   const marker = showLinks
@@ -515,7 +515,7 @@ function siteKey(name) {
   return siteName(String(name).trim()).trim().toUpperCase();
 }
 
-async function showSiteDetails(container, title, name, lat, lon) {
+async function showSiteDetails(title, name, lat, lon) {
   try {
     const index = await readSiteIndex();
     const key = siteKey(name);
@@ -532,8 +532,6 @@ async function showSiteDetails(container, title, name, lat, lon) {
       list.append(term, detail);
     }
     title.after(list);
-    const openPopup = currentPopup;
-    if (openPopup?.getElement()?.contains(container)) openPopup.update();
   } catch {
     // The existing popup remains usable if the index cannot be loaded.
   }
