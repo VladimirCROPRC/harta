@@ -4,6 +4,7 @@ const colors = {
   pole: "#159e93", manhole: "#e86172", "radio-only": "#4969ec"
 };
 const pointRadius = 4;
+const mapInfoMinZoom = 10;
 const cableFields = [
   ["CableName", "CableName"],
   ["Owner / Lessor", "Owner"],
@@ -144,6 +145,7 @@ function layerView(data, layer) {
         return {color: "#13202b", weight: 1, fillColor: color, fillOpacity: .88};
       }
       const {properties} = feature;
+      if (layer.kind === "mapinfo") return {color: feature.stroke, weight: 2.6, opacity: .92};
       const placement = properties["Installation placement"] || "";
       const installation = properties["Installation type"] || "";
       const underground = layer.kind === "underground"
@@ -299,9 +301,15 @@ async function refreshParts() {
   const run = ++generation;
   const viewport = map.getBounds().pad(.12);
   const wanted = new Map();
+  let mapInfoZoomNeeded = false;
   for (const layer of activeLayers.values()) {
+    if (layer.kind === "mapinfo" && map.getZoom() < mapInfoMinZoom) {
+      mapInfoZoomNeeded = true;
+      continue;
+    }
     if (!intersects(layer.bounds, viewport)) continue;
     for (const part of layer.parts) {
+      if (layer.kind === "mapinfo" && activeCounties.size && !activeCounties.has(part.countyId)) continue;
       if (intersects(part.bounds, viewport)) wanted.set(part.file, layer);
     }
   }
@@ -330,7 +338,8 @@ async function refreshParts() {
   await Promise.all(Array.from({length: Math.min(6, queue.length)}, load));
   if (run === generation) {
     status.textContent = failed ? "Unele date nu s-au încărcat. Mută harta pentru a reîncerca."
-      : activeLayers.size ? "" : "Alege un județ sau activează Radio Only.";
+      : mapInfoZoomNeeded ? "Apropie harta pentru a vedea cablurile MapInfo."
+      : activeLayers.size ? "" : "Alege un județ sau activează un layer comun.";
   }
 }
 
@@ -631,12 +640,26 @@ async function init() {
     const {groups, radio} = await response.json();
     const radioRow = layerRow(radio, checked => {selectLayer(radio, checked); scheduleRefresh();});
     document.getElementById("radio-layer").append(radioRow.label);
+    loadMapInfoControl();
     const list = document.getElementById("county-list");
     list.append(...groups.map(countySection));
     searchControls(groups);
     scheduleRefresh();
   } catch (error) {
     status.textContent = error.message || "Harta nu a putut fi inițializată.";
+  }
+}
+
+async function loadMapInfoControl() {
+  const control = document.getElementById("mapinfo-layer");
+  try {
+    const response = await fetch("mapinfo.json?v=11");
+    if (!response.ok) throw new Error();
+    const layer = await response.json();
+    const row = layerRow(layer, checked => {selectLayer(layer, checked); scheduleRefresh();});
+    control.append(row.label);
+  } catch {
+    control.textContent = "Layerul MapInfo nu a putut fi încărcat.";
   }
 }
 
