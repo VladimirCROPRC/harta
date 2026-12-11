@@ -39,6 +39,7 @@ const pendingParts = new Map();
 let refreshTimer, generation = 0, currentPopup = null;
 let cableIndex, siteIndex, cableHighlight, cableSelection = 0, locationPin;
 let activeCounties = new Set();
+let showMapInfoDirectLinks = false;
 
 function setPanelCollapsed(value) {
   panel.classList.toggle("collapsed", value);
@@ -133,10 +134,18 @@ function popup(feature, layer) {
 function layerView(data, layer) {
   const color = colors[layer.kind];
   const isCable = layer.kind.startsWith("cable-");
+  if (layer.kind === "mapinfo" && !showMapInfoDirectLinks) {
+    data = {...data, features: data.features.filter(feature => {
+      const source = feature.properties["Layer MapInfo"];
+      return feature.properties["Grup MapInfo"] !== "Optix"
+        || (source !== "xConnectOptixCables" && source !== "xConnectAggregatedFiberLinks");
+    })};
+  }
   if (layer.kind === "radio-only" && activeCounties.size) {
     data = {...data, features: data.features.filter(feature => feature.counties.some(id => activeCounties.has(id)))};
   }
   return L.geoJSON(data, {
+    ...(layer.kind === "mapinfo" ? {smoothFactor: 0} : {}),
     style: feature => {
       if (feature.geometry.type === "Point") {
         if (["site", "pole", "manhole"].includes(layer.kind)) {
@@ -656,8 +665,29 @@ async function loadMapInfoControl() {
     const response = await fetch("mapinfo.json?v=11");
     if (!response.ok) throw new Error();
     const layer = await response.json();
-    const row = layerRow(layer, checked => {selectLayer(layer, checked); scheduleRefresh();});
-    control.append(row.label);
+    const direct = document.createElement("label");
+    direct.className = "mapinfo-direct";
+    direct.hidden = true;
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    direct.append(input, " Arată legăturile directe");
+    input.addEventListener("change", () => {
+      showMapInfoDirectLinks = input.checked;
+      ++generation;
+      map.closePopup();
+      for (const [file, {view, layer}] of visibleParts) {
+        if (layer.kind !== "mapinfo") continue;
+        view.remove();
+        visibleParts.delete(file);
+      }
+      scheduleRefresh();
+    });
+    const row = layerRow(layer, checked => {
+      direct.hidden = !checked;
+      selectLayer(layer, checked);
+      scheduleRefresh();
+    });
+    control.append(row.label, direct);
   } catch {
     control.textContent = "Layerul MapInfo nu a putut fi încărcat.";
   }

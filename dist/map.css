@@ -41,6 +41,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 #radio-layer { margin-top: 12px; }
 #radio-layer .layer-row, #mapinfo-layer .layer-row { padding-inline: 5px; }
 #mapinfo-layer .swatch { background: conic-gradient(#1767dc, #e1252e, #000, #d7e66c, #1767dc); }
+.mapinfo-direct { margin-left: 32px; color: var(--muted); font-size: .88rem; cursor: pointer; }
+.mapinfo-direct input { accent-color: var(--accent); }
 #county-list { overflow: auto; padding: 0 12px 12px; }
 .map-search > label { display: block; color: var(--muted); font-size: .86rem; }
 .search-fields { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 8px; }
