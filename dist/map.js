@@ -36,8 +36,9 @@ const countyBounds = new Map();
 const layerInputs = new Map();
 const visibleParts = new Map();
 const pendingParts = new Map();
+const popupOwners = new WeakMap();
 let refreshTimer, generation = 0, currentPopup = null;
-let cableIndex, siteIndex, siteDetailsByPoint, cableHighlight, cableSelection = 0, locationPin;
+let cableIndex, siteIndex, cableHighlight, cableSelection = 0, locationPin;
 let activeCounties = new Set();
 
 function setPanelCollapsed(value) {
@@ -137,7 +138,7 @@ function layerView(data, layer) {
   if (layer.kind === "radio-only" && activeCounties.size) {
     data = {...data, features: data.features.filter(feature => feature.counties.some(id => activeCounties.has(id)))};
   }
-  return L.geoJSON(data, {
+  const view = L.geoJSON(null, {
     ...(layer.kind === "mapinfo" ? {smoothFactor: 0} : {}),
     style: feature => {
       if (feature.geometry.type === "Point") {
@@ -163,9 +164,11 @@ function layerView(data, layer) {
         leaf.on("click", event => pickCable(event.latlng, feature, layer));
       } else {
         leaf.bindPopup(() => popup(feature, layer), {maxWidth: 400});
+        popupOwners.set(leaf.getPopup(), view);
       }
     }
   });
+  return view.addData(data);
 }
 
 function cableKey(feature) {
@@ -315,8 +318,10 @@ async function refreshParts() {
       if (intersects(part.bounds, viewport)) wanted.set(part.file, layer);
     }
   }
-  for (const [file, {view}] of visibleParts) {
-    if (!wanted.has(file)) {
+  const popupView = currentPopup && popupOwners.get(currentPopup);
+  for (const [file, {view, layer}] of visibleParts) {
+    // Keep the source of a bound popup until the popup closes.
+    if (!wanted.has(file) && !(popupView === view && activeLayers.has(layer.id))) {
       view.remove();
       visibleParts.delete(file);
     }
@@ -347,11 +352,11 @@ async function refreshParts() {
 
 function scheduleRefresh() {
   clearTimeout(refreshTimer);
-  if (!currentPopup) refreshTimer = setTimeout(refreshParts, 90);
+  refreshTimer = setTimeout(refreshParts, 90);
 }
 
 map.on("moveend", scheduleRefresh);
-map.on("popupopen", ({popup}) => {currentPopup = popup; clearTimeout(refreshTimer);});
+map.on("popupopen", ({popup}) => {currentPopup = popup;});
 map.on("popupclose", ({popup}) => {
   if (popup !== currentPopup) return;
   currentPopup = null;
@@ -506,21 +511,19 @@ function readSiteIndex() {
   return siteIndex;
 }
 
-function sitePointKey(name, lat, lon) {
-  return JSON.stringify([siteName(String(name).trim()).trim().toUpperCase(), lat, lon]);
+function siteKey(name) {
+  return siteName(String(name).trim()).trim().toUpperCase();
 }
 
 async function showSiteDetails(container, title, name, lat, lon) {
   try {
     const index = await readSiteIndex();
-    siteDetailsByPoint ??= new Map(index.filter(row => row[5] || row[6]).map(
-      ([name, lon, lat, , , description, address]) => [sitePointKey(name, lat, lon), [description, address]]
-    ));
-    const details = siteDetailsByPoint.get(sitePointKey(name, lat, lon));
-    if (!details) return;
+    const key = siteKey(name);
+    const details = index.find(row => row[1] === lon && row[2] === lat && siteKey(row[0]) === key);
+    if (!details?.[5] && !details?.[6]) return;
     const list = document.createElement("dl");
     list.className = "popup-properties optix-site-details";
-    for (const [label, value] of [["Descriere", details[0]], ["Adresă", details[1]]]) {
+    for (const [label, value] of [["Descriere", details[5]], ["Adresă", details[6]]]) {
       if (!value) continue;
       const term = document.createElement("dt");
       const detail = document.createElement("dd");
