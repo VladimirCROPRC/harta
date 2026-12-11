@@ -93,3 +93,27 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
   #panel.collapsed header { border-bottom: 0; }
   #panel.collapsed #panel-body { display: none; }
 }
+
+#map.selecting-sites { cursor: crosshair; }
+#map.selecting-sites .leaflet-map-pane * { pointer-events: none; }
+#site-export-tools {
+  position: absolute;
+  z-index: 900;
+  top: 78px;
+  right: 12px;
+  max-width: calc(100% - 24px);
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+#site-export-tools p { margin: 0 0 8px; }
+#site-export-tools button {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #203443;
+  color: inherit;
+  padding: 5px 9px;
+  font-size: .88rem;
+}
+#site-export-tools button:disabled { opacity: .5; cursor: default; }

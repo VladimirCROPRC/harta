@@ -6,9 +6,11 @@
   <meta name="description" content="Hartă interactivă cu infrastructură telecom organizată pe județe.">
   <title>Harta județelor</title>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="map.css?v=13">
+  <link rel="stylesheet" href="map.css?v=14">
   <script defer src="vendor/leaflet/leaflet.js"></script>
-  <script defer src="map.js?v=13"></script>
+  <script defer src="vendor/xlsx/xlsx.full.min.js"></script>
+  <script defer src="site-export.js?v=14"></script>
+  <script defer src="map.js?v=14"></script>
 </head>
 <body>
   <main>
@@ -36,12 +38,18 @@
           <small id="address-attribution" hidden>Date de adresă © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, prin Photon.</small>
           <div id="search-results" hidden></div>
           <p id="search-status" role="status"></p>
+          <button id="site-export-start" type="button">Selectează zonă pentru Excel</button>
           <div id="radio-layer"></div>
           <div id="mapinfo-layer"></div>
         </div>
         <div id="county-list" aria-label="Layere pe județe"></div>
       </div>
     </aside>
+    <section id="site-export-tools" aria-label="Export site-uri" hidden>
+      <p id="site-export-status" role="status"></p>
+      <button id="site-export-download" type="button" disabled>Descarcă Excel</button>
+      <button id="site-export-cancel" type="button">Închide selecția</button>
+    </section>
     <p id="map-status" role="status">Se încarcă lista de layere…</p>
   </main>
 </body>

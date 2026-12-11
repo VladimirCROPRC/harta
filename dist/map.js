@@ -497,6 +497,11 @@ function placePin(lat, lon, name, showLinks = false) {
   scheduleRefresh();
 }
 
+function readSiteIndex() {
+  siteIndex ??= readPart("sites-index.json.gz").catch(error => {siteIndex = null; throw error;});
+  return siteIndex;
+}
+
 function searchControls(groups) {
   const form = document.getElementById("map-search");
   const mode = document.getElementById("search-mode");
@@ -556,8 +561,7 @@ function searchControls(groups) {
         placePin(...coords, coords.join(", "));
         notice.textContent = "";
       } else if (kind === "site") {
-        siteIndex ??= readPart("sites-index.json.gz").catch(error => {siteIndex = null; throw error;});
-        const index = await siteIndex;
+        const index = await readSiteIndex();
         const normalizedQuery = normalized(siteName(query));
         const exact = [], partial = [], seen = new Set();
         for (const row of index) {
@@ -645,6 +649,7 @@ async function init() {
     const list = document.getElementById("county-list");
     list.append(...groups.map(countySection));
     searchControls(groups);
+    siteExportControls();
     scheduleRefresh();
   } catch (error) {
     status.textContent = error.message || "Harta nu a putut fi inițializată.";
