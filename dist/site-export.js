@@ -77,8 +77,8 @@ function siteExportControls() {
         return;
       }
       const workbook = XLSX.utils.book_new();
-      const sheet = XLSX.utils.aoa_to_sheet([["Nume site", "Latitudine", "Longitudine"], ...rows]);
-      sheet["!cols"] = [{wch: 28}, {wch: 17}, {wch: 17}];
+      const sheet = XLSX.utils.aoa_to_sheet([["Nume site", "Latitudine", "Longitudine", "Descriere", "Adresă"], ...rows]);
+      sheet["!cols"] = [{wch: 28}, {wch: 17}, {wch: 17}, {wch: 48}, {wch: 48}];
       XLSX.utils.book_append_sheet(workbook, sheet, "Site-uri");
       XLSX.writeFile(workbook, "site-uri-selectate.xlsx");
       message.textContent = count.format(rows.length) + " site-uri exportate.";
@@ -93,13 +93,13 @@ function siteExportControls() {
 function selectedSiteRows(index, bounds) {
   const seen = new Set();
   const rows = [];
-  for (const [original, lon, lat] of index) {
+  for (const [original, lon, lat, , , description = "", address = ""] of index) {
     const name = siteName(original).trim();
     if (!name || /^J/i.test(name) || !bounds.contains([lat, lon])) continue;
     const identity = JSON.stringify([name.toUpperCase(), lat, lon]);
     if (seen.has(identity)) continue;
     seen.add(identity);
-    rows.push([name, lat, lon]);
+    rows.push([name, lat, lon, description, address]);
   }
   return rows.sort((a, b) => a[0].localeCompare(b[0], "ro", {numeric: true}));
 }

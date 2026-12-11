@@ -37,7 +37,7 @@ const layerInputs = new Map();
 const visibleParts = new Map();
 const pendingParts = new Map();
 let refreshTimer, generation = 0, currentPopup = null;
-let cableIndex, siteIndex, cableHighlight, cableSelection = 0, locationPin;
+let cableIndex, siteIndex, siteDetailsByPoint, cableHighlight, cableSelection = 0, locationPin;
 let activeCounties = new Set();
 
 function setPanelCollapsed(value) {
@@ -111,6 +111,7 @@ function popup(feature, layer) {
   section.append(list);
   if (isPoint && layer.kind === "site") {
     const [lon, lat] = feature.geometry.coordinates;
+    showSiteDetails(section, heading, feature.properties.name, lat, lon);
     section.append(mapLinks(lat, lon));
   }
   if (layer.kind.startsWith("cable-") && !isPoint) {
@@ -285,7 +286,7 @@ function intersects(bounds, viewport) {
 function readPart(file) {
   if (pendingParts.has(file)) return pendingParts.get(file);
   const result = (async () => {
-    const response = await fetch(`${file}?v=${file.startsWith("data/mapinfo-") ? 13 : 9}`);
+    const response = await fetch(`${file}?v=${file === "sites-index.json.gz" ? 15 : file.startsWith("data/mapinfo-") ? 13 : 9}`);
     if (!response.ok) throw new Error("Un fișier de hartă nu a putut fi încărcat.");
     const bytes = new Uint8Array(await response.arrayBuffer());
     const blob = new Blob([bytes]);
@@ -489,7 +490,10 @@ function placePin(lat, lon, name, showLinks = false) {
   const title = document.createElement("strong");
   title.textContent = name;
   content.append(title);
-  if (showLinks) content.append(mapLinks(lat, lon));
+  if (showLinks) {
+    showSiteDetails(content, title, name, lat, lon);
+    content.append(mapLinks(lat, lon));
+  }
   const marker = showLinks
     ? L.circleMarker([lat, lon], {radius: pointRadius, ...infrastructurePointStyle(siteColor(name))})
     : L.marker([lat, lon], {title: name});
@@ -500,6 +504,36 @@ function placePin(lat, lon, name, showLinks = false) {
 function readSiteIndex() {
   siteIndex ??= readPart("sites-index.json.gz").catch(error => {siteIndex = null; throw error;});
   return siteIndex;
+}
+
+function sitePointKey(name, lat, lon) {
+  return JSON.stringify([siteName(String(name).trim()).trim().toUpperCase(), lat, lon]);
+}
+
+async function showSiteDetails(container, title, name, lat, lon) {
+  try {
+    const index = await readSiteIndex();
+    siteDetailsByPoint ??= new Map(index.filter(row => row[5] || row[6]).map(
+      ([name, lon, lat, , , description, address]) => [sitePointKey(name, lat, lon), [description, address]]
+    ));
+    const details = siteDetailsByPoint.get(sitePointKey(name, lat, lon));
+    if (!details) return;
+    const list = document.createElement("dl");
+    list.className = "popup-properties optix-site-details";
+    for (const [label, value] of [["Descriere", details[0]], ["Adresă", details[1]]]) {
+      if (!value) continue;
+      const term = document.createElement("dt");
+      const detail = document.createElement("dd");
+      term.textContent = label;
+      detail.textContent = value;
+      list.append(term, detail);
+    }
+    title.after(list);
+    const openPopup = currentPopup;
+    if (openPopup?.getElement()?.contains(container)) openPopup.update();
+  } catch {
+    // The existing popup remains usable if the index cannot be loaded.
+  }
 }
 
 function searchControls(groups) {
