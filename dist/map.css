@@ -40,7 +40,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 .panel-tools { border-bottom: 1px solid var(--border); }
 #radio-layer { margin-top: 12px; }
 #radio-layer .layer-row, #mapinfo-layer .layer-row { padding-inline: 5px; }
-#mapinfo-layer .swatch { background: conic-gradient(#1767dc, #e1252e, #000, #d7e66c, #1767dc); }
+#mapinfo-layer .swatch { background: conic-gradient(#52e0ff, #f8c85a, #b795ff, #8ee58b, #52e0ff); }
 #county-list { overflow: auto; padding: 0 12px 12px; }
 .map-search > label { display: block; color: var(--muted); font-size: .86rem; }
 .search-fields { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 8px; }

@@ -6,7 +6,7 @@ Cablurile fiecărui județ sunt împărțite după `Owner / Lessor` în **Mobil*
 
 Căutarea după nume de site și coordonate rulează în browser. Căutarea după adresă folosește [Photon](https://github.com/komoot/photon) și pornește numai la trimiterea formularului.
 
-Layerul **MapInfo** folosește geometriile liniare de cablu și fibră din harta Infra. Pentru a-l reconstrui, rulează `python import_mapinfo.py /cale/către/infra/dist`. Se încarcă pe zone, începând de la nivelul de zoom 10.
+Layerul **MapInfo** folosește geometriile liniare de cablu și fibră din harta Infra, cu grupul Optix exclus. Pentru a-l reconstrui, rulează `python import_mapinfo.py /cale/către/infra/dist`. Se încarcă pe zone, începând de la nivelul de zoom 10.
 
 ## Rulare locală
 

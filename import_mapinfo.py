@@ -18,31 +18,11 @@ from county_boundaries import line_parts, load_boundaries
 
 COLORS = ("#52e0ff", "#f8c85a", "#ff7d8e", "#8ee58b", "#b795ff", "#ff9f5a",
           "#66b3ff", "#ef70d1", "#d7e66c", "#72e0c1", "#ffbdde")
-OPTIX_LINES = {
-    "xConnectOptixCableSegments",
-    "xConnectOptixUndergroundSubsegments",
-}
-
-
 def is_cable(layer):
     if layer["group"] == "Optix":
-        return layer["name"] in OPTIX_LINES
+        return False
     name = layer["name"].casefold()
     return bool(re.search(r"fiber|cable|(?:^|_)fo(?:_|$)|client_?links|site_pop_links", name))
-
-
-def color_for(layer, properties, default):
-    if layer["group"] != "Optix":
-        return default
-    if layer["name"] == "xConnectOptixUndergroundSubsegments":
-        return "#000000"
-    if layer["name"] == "xConnectOptixCableSegments":
-        name = str(properties.get("CableName", "")).upper()
-        if "JU" in name:
-            return "#1767dc"
-        if "J" in name:
-            return "#e1252e"
-    return default
 
 
 def read_features(source, layer):
@@ -125,7 +105,7 @@ def main(source, output):
                                        and value), layer["name"])
             properties["Layer MapInfo"] = layer["name"]
             properties["Grup MapInfo"] = layer["group"]
-            color = color_for(layer, properties, fallback)
+            color = fallback
             totals["source lines"] += 1
             totals["color " + color] += 1
             for county, geography in partition(geom, ids, polygons, tree):

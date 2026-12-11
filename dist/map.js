@@ -285,7 +285,7 @@ function intersects(bounds, viewport) {
 function readPart(file) {
   if (pendingParts.has(file)) return pendingParts.get(file);
   const result = (async () => {
-    const response = await fetch(`${file}?v=${file.startsWith("data/mapinfo-") ? 12 : 9}`);
+    const response = await fetch(`${file}?v=${file.startsWith("data/mapinfo-") ? 13 : 9}`);
     if (!response.ok) throw new Error("Un fișier de hartă nu a putut fi încărcat.");
     const bytes = new Uint8Array(await response.arrayBuffer());
     const blob = new Blob([bytes]);
@@ -654,7 +654,7 @@ async function init() {
 async function loadMapInfoControl() {
   const control = document.getElementById("mapinfo-layer");
   try {
-    const response = await fetch("mapinfo.json?v=12");
+    const response = await fetch("mapinfo.json?v=13");
     if (!response.ok) throw new Error();
     const layer = await response.json();
     const row = layerRow(layer, checked => {selectLayer(layer, checked); scheduleRefresh();});
