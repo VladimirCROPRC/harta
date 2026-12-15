@@ -38,7 +38,7 @@ const visibleParts = new Map();
 const pendingParts = new Map();
 const popupOwners = new WeakMap();
 let refreshTimer, generation = 0, currentPopup = null;
-let cableIndex, siteIndex, cableHighlight, cableSelection = 0, locationPin;
+let cableIndex, siteIndex, cableDetails, cableHighlight, cableSelection = 0, locationPin;
 let activeCounties = new Set();
 
 function setPanelCollapsed(value) {
@@ -116,6 +116,7 @@ function popup(feature, layer) {
     section.append(mapLinks(lat, lon));
   }
   if (layer.kind.startsWith("cable-") && !isPoint) {
+    showCableDetails(section, heading, feature.properties.CableName || feature.properties.name);
     const links = document.createElement("div");
     links.className = "popup-links";
     const fit = document.createElement("button");
@@ -130,6 +131,41 @@ function popup(feature, layer) {
     section.append(links);
   }
   return section;
+}
+
+async function showCableDetails(section, heading, name) {
+  try {
+    cableDetails ??= readPart("cable-details.json.gz").catch(error => {cableDetails = null; throw error;});
+    const data = await cableDetails;
+    const rows = data[String(name || "").trim().toLowerCase()] || [];
+    if (!rows.length) return;
+    const title = document.createElement("h3");
+    title.textContent = `Fire și legături (${count.format(rows.length)})`;
+    const table = document.createElement("table");
+    table.className = "cable-details-table";
+    const header = document.createElement("tr");
+    for (const label of ["Fir", "Nume fir", "Legătură", "Proprietar", "Tip", "Utilizator"]) {
+      const cell = document.createElement("th");
+      cell.textContent = label;
+      header.append(cell);
+    }
+    table.append(header);
+    for (const row of rows) {
+      const line = document.createElement("tr");
+      for (const value of [row.number, row.fiber, row.link, row.owner, row.ownerType, row.user]) {
+        const cell = document.createElement("td");
+        cell.textContent = value || "—";
+        line.append(cell);
+      }
+      table.append(line);
+    }
+    const details = document.createElement("div");
+    details.className = "cable-details";
+    details.append(title, table);
+    heading.after(details);
+  } catch {
+    // The cable popup remains usable if the optional details file cannot load.
+  }
 }
 
 function layerView(data, layer) {
@@ -289,7 +325,7 @@ function intersects(bounds, viewport) {
 function readPart(file) {
   if (pendingParts.has(file)) return pendingParts.get(file);
   const result = (async () => {
-    const response = await fetch(`${file}?v=${file === "sites-index.json.gz" ? 15 : file.startsWith("data/mapinfo-") ? 13 : 9}`);
+    const response = await fetch(`${file}?v=${file === "sites-index.json.gz" ? 15 : file === "cable-details.json.gz" ? 18 : file.startsWith("data/mapinfo-") ? 13 : 9}`);
     if (!response.ok) throw new Error("Un fișier de hartă nu a putut fi încărcat.");
     const bytes = new Uint8Array(await response.arrayBuffer());
     const blob = new Blob([bytes]);

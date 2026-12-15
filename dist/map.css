@@ -119,3 +119,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 #site-export-tools button:disabled { opacity: .5; cursor: default; }
 
 .optix-site-details { margin: 8px 0; }
+.cable-details { margin: 10px 0; overflow-x: auto; }
+.cable-details h3 { margin: 0 0 6px; font-size: .95rem; }
+.cable-details-table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: .78rem; }
+.cable-details-table th, .cable-details-table td { border: 1px solid #ccdce8; padding: 4px 6px; text-align: left; vertical-align: top; max-width: 260px; overflow-wrap: anywhere; }
+.cable-details-table th { background: #e7f0f5; color: #172f42; position: sticky; top: 0; }
