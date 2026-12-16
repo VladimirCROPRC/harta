@@ -536,9 +536,16 @@ function placePin(lat, lon, name, showLinks = false) {
     content.append(mapLinks(lat, lon));
   }
   const marker = showLinks
-    ? L.circleMarker([lat, lon], {radius: pointRadius, ...infrastructurePointStyle(siteColor(name))})
+    ? L.circleMarker([lat, lon], {
+        radius: 9,
+        color: "#ffd400",
+        weight: 3,
+        fillColor: siteColor(name),
+        fillOpacity: 1,
+        bubblingMouseEvents: false
+      })
     : L.marker([lat, lon], {title: name});
-  locationPin = marker.addTo(map).bindPopup(content);
+  locationPin = marker.addTo(map).bindPopup(content).openPopup();
   scheduleRefresh();
 }
 
