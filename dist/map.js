@@ -42,6 +42,7 @@ let cableIndex, siteIndex, cableDetails, cableHighlight, cableSelection = 0, loc
 let activeCounties = new Set();
 let measuring = false, measurePoints = [], measureLayer = L.layerGroup().addTo(map);
 const measureButton = document.getElementById("measure-distance");
+const clearMeasurementButton = document.getElementById("clear-measurement");
 const measureStatus = document.getElementById("measure-status");
 
 function formatDistance(metres) {
@@ -87,6 +88,12 @@ function addMeasurementPoint(latlng) {
 }
 
 measureButton.addEventListener("click", () => setMeasuring(!measuring));
+clearMeasurementButton.addEventListener("click", () => {
+  measurePoints = [];
+  measureLayer.clearLayers();
+  measureStatus.textContent = "Măsurătoarea a fost ștearsă.";
+  measureStatus.hidden = false;
+});
 map.on("click", event => {
   addMeasurementPoint(event.latlng);
 });
