@@ -69,6 +69,8 @@ function setMeasuring(value) {
   measureButton.textContent = value ? "✓ Măsurare activă (oprește)" : "📏 Măsoară distanța";
   map.getContainer().style.cursor = value ? "crosshair" : "";
   if (value) {
+    if (map._popup) map.closePopup();
+    currentPopup = null;
     measurePoints = [];
     measureLayer.clearLayers();
     measureStatus.textContent = "Apasă succesiv pe hartă pentru a adăuga puncte.";
@@ -78,11 +80,15 @@ function setMeasuring(value) {
   }
 }
 
+function addMeasurementPoint(latlng) {
+  if (!measuring) return;
+  measurePoints.push(latlng);
+  renderMeasurement();
+}
+
 measureButton.addEventListener("click", () => setMeasuring(!measuring));
 map.on("click", event => {
-  if (!measuring) return;
-  measurePoints.push(event.latlng);
-  renderMeasurement();
+  addMeasurementPoint(event.latlng);
 });
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && measuring) setMeasuring(false);
@@ -241,10 +247,19 @@ function layerView(data, layer) {
     pointToLayer: (_, latlng) => L.circleMarker(latlng, {radius: pointRadius}),
     onEachFeature: (feature, leaf) => {
       const isLine = feature.geometry.type === "LineString" || feature.geometry.type === "MultiLineString";
+      // Measurement mode has priority over every feature interaction.
+      leaf.on("click", event => {
+        if (!measuring) return;
+        L.DomEvent.stop(event.originalEvent);
+        addMeasurementPoint(event.latlng);
+      });
       // Leaflet Canvas gives the topmost matching path the click.
       if (isLine) leaf.on("add", () => leaf.bringToBack());
       if (isCable && isLine) {
-        leaf.on("click", event => pickCable(event.latlng, feature, layer));
+        leaf.on("click", event => {
+          if (measuring) return;
+          pickCable(event.latlng, feature, layer);
+        });
       } else {
         leaf.bindPopup(() => popup(feature, layer), {maxWidth: 400});
         popupOwners.set(leaf.getPopup(), view);
@@ -439,7 +454,13 @@ function scheduleRefresh() {
 }
 
 map.on("moveend", scheduleRefresh);
-map.on("popupopen", ({popup}) => {currentPopup = popup;});
+map.on("popupopen", ({popup}) => {
+  if (measuring) {
+    map.closePopup(popup);
+    return;
+  }
+  currentPopup = popup;
+});
 map.on("popupclose", ({popup}) => {
   if (popup !== currentPopup) return;
   currentPopup = null;
