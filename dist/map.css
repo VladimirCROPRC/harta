@@ -34,6 +34,10 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 #panel h1 { margin: 0; font-size: 1.22rem; letter-spacing: -.025em; }
 #panel button { border: 1px solid var(--border); border-radius: 7px; background: #203443; color: inherit; padding: 5px 9px; font-size: .88rem; }
 #panel button:hover { background: #2b4658; }
+#measure-distance.active { background: var(--accent); color: #07131a; }
+.measure-status { margin: 6px 0 0; color: var(--muted); font-size: .82rem; }
+.measure-tooltip { background: #07131a; border: 1px solid var(--accent); color: #fff; font-weight: 700; }
+.measure-tooltip::before { border-top-color: #07131a; }
 #panel-toggle { display: none; }
 #my-location { margin-left: auto; white-space: nowrap; }
 #panel-body { display: flex; flex-direction: column; min-height: 0; }

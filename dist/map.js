@@ -40,6 +40,53 @@ const popupOwners = new WeakMap();
 let refreshTimer, generation = 0, currentPopup = null;
 let cableIndex, siteIndex, cableDetails, cableHighlight, cableSelection = 0, locationPin;
 let activeCounties = new Set();
+let measuring = false, measurePoints = [], measureLayer = L.layerGroup().addTo(map);
+const measureButton = document.getElementById("measure-distance");
+const measureStatus = document.getElementById("measure-status");
+
+function formatDistance(metres) {
+  return metres >= 1000 ? `${(metres / 1000).toFixed(2)} km` : `${Math.round(metres)} m`;
+}
+
+function renderMeasurement() {
+  measureLayer.clearLayers();
+  if (!measurePoints.length) return;
+  let total = 0;
+  if (measurePoints.length > 1) L.polyline(measurePoints, {color: "#f8c85a", weight: 4, dashArray: "8 7"}).addTo(measureLayer);
+  measurePoints.forEach((point, index) => {
+    if (index) total += point.distanceTo(measurePoints[index - 1]);
+    L.circleMarker(point, {radius: 6, color: "#07131a", weight: 2, fillColor: "#f8c85a", fillOpacity: 1})
+      .bindTooltip(index ? formatDistance(total) : "Start", {permanent: true, direction: "top", offset: [0, -4], className: "measure-tooltip"})
+      .addTo(measureLayer);
+  });
+  measureStatus.textContent = `Distanță totală: ${formatDistance(total)} · ${measurePoints.length} puncte`;
+  measureStatus.hidden = false;
+}
+
+function setMeasuring(value) {
+  measuring = value;
+  measureButton.classList.toggle("active", value);
+  measureButton.textContent = value ? "✓ Măsurare activă (oprește)" : "📏 Măsoară distanța";
+  map.getContainer().style.cursor = value ? "crosshair" : "";
+  if (value) {
+    measurePoints = [];
+    measureLayer.clearLayers();
+    measureStatus.textContent = "Apasă succesiv pe hartă pentru a adăuga puncte.";
+    measureStatus.hidden = false;
+  } else if (measurePoints.length) {
+    renderMeasurement();
+  }
+}
+
+measureButton.addEventListener("click", () => setMeasuring(!measuring));
+map.on("click", event => {
+  if (!measuring) return;
+  measurePoints.push(event.latlng);
+  renderMeasurement();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && measuring) setMeasuring(false);
+});
 
 function setPanelCollapsed(value) {
   panel.classList.toggle("collapsed", value);
